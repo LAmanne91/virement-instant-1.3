@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Virement Instantané</title>
+  <title>FAKE TRANSFERT</title>
   <style>
     :root {
       --primary: #007a5e;
@@ -217,6 +217,14 @@
       cursor: pointer;
       user-select: none;
       word-break: break-all;
+      padding: 3px 6px;
+      margin-left: -6px;
+      border-radius: 8px;
+      transition: background 0.15s ease;
+    }
+
+    .iban-toggle-line:hover {
+      background: rgba(15, 23, 42, 0.05);
     }
 
     .amount-card {
@@ -871,9 +879,10 @@
     .sheet-main-title {
       font-size: 18px;
       font-weight: 900;
-      letter-spacing: 0.6px;
+      letter-spacing: 0.8px;
       color: var(--text);
       margin-bottom: 16px;
+      text-transform: uppercase;
     }
 
     .field-input {
@@ -937,7 +946,6 @@
   </style>
 </head>
 <body>
-  <!-- Écran grisé Face ID à l'ouverture -->
   <div class="faceid-screen show" id="faceidScreen">
     <div class="faceid-card">
       <div class="faceid-box">
@@ -972,14 +980,13 @@
       <button type="button" class="gear-btn" data-action="open-settings" aria-label="Paramètres">⚙</button>
     </div>
 
-    <!-- Écran compte -->
     <div class="screen active" id="screenAccount">
       <div>
         <div class="bank-card" id="balanceCard">
           <div class="card-kicker">Titulaire du compte</div>
           <div class="holder-name" id="accountHolderName">Chris Henri</div>
           <div class="holder-sub" id="accountBankSub">Compte Courant • Crédit Agricole</div>
-          <div class="iban-toggle-line" id="accountIbanDisplay" data-action="toggle-iban-mask">IBAN : FR76 **** **** **** **** **** 189</div>
+          <div class="iban-toggle-line" id="accountIbanDisplay" data-action="toggle-iban-mask">IBAN : FR76 ******************* 189</div>
           <div class="balance-amount" id="balanceDisplay">9 034 €</div>
           <span class="received-badge" id="deltaDisplay">Solde de base 9 034 €</span>
         </div>
@@ -994,7 +1001,6 @@
       <button type="button" class="primary-btn" data-action="new-transfer">Effectuer un virement</button>
     </div>
 
-    <!-- Écran virement -->
     <div class="screen" id="screenTransfer">
       <div>
         <button type="button" class="top-return-btn" data-action="back-account">← Retour au compte</button>
@@ -1002,7 +1008,7 @@
         <div class="bank-card">
           <div class="card-kicker">Bénéficiaire</div>
           <div class="holder-name" id="transferHolderName">Chris Henri</div>
-          <div class="holder-sub" id="transferIbanSub">FR76 •••• •••• •••• •••• 9034</div>
+          <div class="holder-sub" id="transferIbanSub">FR76 ******************* 189</div>
         </div>
 
         <div class="bank-card amount-card" id="amountCard" data-action="toggle-keypad">
@@ -1059,7 +1065,6 @@
       <button type="button" class="primary-btn" data-action="confirm">Valider</button>
     </div>
 
-    <!-- Écran détail -->
     <div class="screen" id="screenDetail">
       <div>
         <div class="bank-card">
@@ -1109,7 +1114,6 @@
       </div>
     </div>
 
-    <!-- Overlay validation / refus / anti-fraude -->
     <div class="overlay-pay" id="payOverlay" data-mode="validate">
       <div class="vibrate-group" id="vibrateGroup">
         <div class="ring-wrap">
@@ -1140,7 +1144,6 @@
       </div>
     </div>
 
-    <!-- Modale paramètres -->
     <div class="modal-bank" id="bankModal" data-action="close-modal-backdrop">
       <div class="sheet">
         <div class="sheet-main-title">FAKE TRANSFERT</div>
@@ -1156,7 +1159,7 @@
 
         <label class="checkbox-row" for="hideIbanCheckbox">
           <input type="checkbox" id="hideIbanCheckbox" checked />
-          <span>Cacher l'IBAN (4 premiers et 3 derniers visibles au clic)</span>
+          <span>Cacher l'IBAN</span>
         </label>
 
         <div class="card-kicker">Nom de l'émetteur</div>
@@ -1223,7 +1226,7 @@
 
   <script>
     (function () {
-      const STORAGE_KEY = "virement_app_prefs_v2";
+      const STORAGE_KEY = "fake_transfert_prefs_v1";
       const DEFAULT_HOLDER = "Chris Henri";
       const DEFAULT_BASE_BALANCE = 9034;
       const DEFAULT_IBAN = "FR76 3000 6000 0112 3456 7890 189";
@@ -1400,28 +1403,30 @@
         return fmtNum(n) + " €";
       }
 
-      function formatIbanFirst4Last3(ibanStr, maskedWithStars) {
+      function formatIbanDisplay(ibanStr, isHidden) {
         const raw = (ibanStr || "").trim();
         const compact = raw.replace(/\s+/g, "");
         if (!compact) return "";
-        if (compact.length <= 7) return raw;
+        if (compact.length <= 7) {
+          return isHidden ? "*".repeat(compact.length) : raw;
+        }
 
         const first4 = compact.slice(0, 4);
         const last3 = compact.slice(-3);
         const middleLen = compact.length - 7;
-        const middlePart = maskedWithStars ? "*".repeat(middleLen) : compact.slice(4, -3);
-        const combined = first4 + middlePart + last3;
+        const middleStr = isHidden ? "*".repeat(middleLen) : "*".repeat(middleLen);
+        const fullStr = first4 + middleStr + last3;
 
         if (/\s/.test(raw)) {
-          return combined.replace(/(.{4})/g, "$1 ").trim();
+          return fullStr.replace(/(.{4})/g, "$1 ").trim();
         }
-        return combined;
+        return fullStr;
       }
 
       function renderIbanViews() {
-        const shownIban = formatIbanFirst4Last3(state.iban, state.ibanHidden);
-        el.accountIbanDisplay.textContent = "IBAN : " + shownIban;
-        el.transferIbanSub.textContent = shownIban;
+        const formatted = formatIbanDisplay(state.iban, state.ibanHidden);
+        el.accountIbanDisplay.textContent = "IBAN : " + formatted;
+        el.transferIbanSub.textContent = formatted;
       }
 
       function applyBankTheme() {
@@ -1801,125 +1806,3 @@
           el.bankModal.classList.remove("show");
           return;
         }
-
-        if (action === "choose-bank") {
-          state.bank = {
-            name: target.getAttribute("data-bank"),
-            theme: target.getAttribute("data-theme"),
-            img: target.getAttribute("data-img"),
-            code: target.getAttribute("data-code"),
-            color: target.getAttribute("data-color")
-          };
-          applyBankTheme();
-          savePrefs();
-          el.bankModal.classList.remove("show");
-          return;
-        }
-
-        if (action === "toggle-keypad") {
-          el.keypadBox.classList.add("open");
-          el.amountCard.classList.add("editing");
-          return;
-        }
-
-        if (action === "close-keypad") {
-          el.keypadBox.classList.remove("open");
-          el.amountCard.classList.remove("editing");
-          return;
-        }
-
-        if (action === "digit") {
-          const d = target.getAttribute("data-digit");
-          state.digits = state.digits === "0" ? d : state.digits + d;
-          el.amountDisplay.textContent = fmtNum(parseInt(state.digits, 10) || 0);
-          savePrefs();
-          return;
-        }
-
-        if (action === "clear") {
-          state.digits = "0";
-          el.amountDisplay.textContent = "0";
-          savePrefs();
-          return;
-        }
-
-        if (action === "back") {
-          state.digits = state.digits.length > 1 ? state.digits.slice(0, -1) : "0";
-          el.amountDisplay.textContent = fmtNum(parseInt(state.digits, 10) || 0);
-          savePrefs();
-          return;
-        }
-
-        if (action === "select-method") {
-          document.querySelectorAll(".method-btn").forEach(function (b) {
-            b.classList.remove("selected");
-          });
-          target.classList.add("selected");
-          state.method = target.getAttribute("data-method");
-          savePrefs();
-          return;
-        }
-
-        if (action === "confirm") {
-          runTransfer();
-          return;
-        }
-
-        if (action === "new-transfer") {
-          goScreen(el.screenTransfer);
-          return;
-        }
-
-        if (action === "open-detail") {
-          showDetail(target.getAttribute("data-id"));
-          return;
-        }
-
-        if (action === "cancel-transfer") {
-          runCancelTransfer();
-          return;
-        }
-
-        if (action === "back-account") {
-          goScreen(el.screenAccount);
-          return;
-        }
-
-        if (action === "reset-history") {
-          state.transfers = [];
-          state.balance = state.baseBalance;
-          el.balanceDisplay.textContent = fmtEur(state.balance);
-          el.deltaDisplay.className = "received-badge";
-          el.deltaDisplay.textContent = "Solde de base " + fmtEur(state.baseBalance);
-          renderStack();
-          savePrefs();
-          return;
-        }
-
-        if (action === "copy-iban") {
-          const txt = target.textContent;
-          if (navigator.clipboard && navigator.clipboard.writeText) {
-            navigator.clipboard.writeText(txt).catch(function () {});
-          }
-          target.textContent = "Copié !";
-          wait(900, function () {
-            target.textContent = txt;
-          });
-        }
-      });
-
-      if ("serviceWorker" in navigator) {
-        window.addEventListener("load", function () {
-          navigator.serviceWorker.register("./sw.js").catch(function () {});
-        });
-      }
-
-      loadPrefs();
-      applyBankTheme();
-      applyAccountAndTransferView();
-      renderStack();
-      startFaceIdIntro();
-    })();
-  </script>
-</body>
-</html>
