@@ -208,6 +208,17 @@
       word-break: break-all;
     }
 
+    .iban-toggle-line {
+      display: inline-block;
+      margin-top: 6px;
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--text);
+      cursor: pointer;
+      user-select: none;
+      word-break: break-all;
+    }
+
     .amount-card {
       cursor: pointer;
     }
@@ -565,7 +576,6 @@
       word-break: break-word;
     }
 
-    /* Écran grisé Face ID à l'ouverture */
     .faceid-screen {
       position: fixed;
       inset: 0;
@@ -858,6 +868,14 @@
       overflow-y: auto;
     }
 
+    .sheet-main-title {
+      font-size: 18px;
+      font-weight: 900;
+      letter-spacing: 0.6px;
+      color: var(--text);
+      margin-bottom: 16px;
+    }
+
     .field-input {
       width: 100%;
       padding: 10px 12px;
@@ -880,7 +898,7 @@
       background: #f8fafc;
       font-size: 14px;
       font-weight: 700;
-      margin-bottom: 14px;
+      margin-bottom: 12px;
       cursor: pointer;
     }
 
@@ -954,14 +972,14 @@
       <button type="button" class="gear-btn" data-action="open-settings" aria-label="Paramètres">⚙</button>
     </div>
 
-    <!-- Écran compte (écran d'arrivée après Face ID) -->
+    <!-- Écran compte -->
     <div class="screen active" id="screenAccount">
       <div>
         <div class="bank-card" id="balanceCard">
           <div class="card-kicker">Titulaire du compte</div>
-          <div class="holder-name">Chris Henri</div>
+          <div class="holder-name" id="accountHolderName">Chris Henri</div>
           <div class="holder-sub" id="accountBankSub">Compte Courant • Crédit Agricole</div>
-          <div class="holder-sub" id="accountIbanDisplay">IBAN : FR76 3000 6000 0112 3456 7890 189</div>
+          <div class="iban-toggle-line" id="accountIbanDisplay" data-action="toggle-iban-mask">IBAN : FR76 **** **** **** **** **** 189</div>
           <div class="balance-amount" id="balanceDisplay">9 034 €</div>
           <span class="received-badge" id="deltaDisplay">Solde de base 9 034 €</span>
         </div>
@@ -983,7 +1001,7 @@
 
         <div class="bank-card">
           <div class="card-kicker">Bénéficiaire</div>
-          <div class="holder-name">Chris Henri</div>
+          <div class="holder-name" id="transferHolderName">Chris Henri</div>
           <div class="holder-sub" id="transferIbanSub">FR76 •••• •••• •••• •••• 9034</div>
         </div>
 
@@ -1060,7 +1078,7 @@
           </div>
           <div class="detail-line">
             <span class="detail-label">Bénéficiaire</span>
-            <span class="detail-val">Chris Henri</span>
+            <span class="detail-val" id="detailBeneficiary">Chris Henri</span>
           </div>
           <div class="detail-line">
             <span class="detail-label">Banque</span>
@@ -1125,11 +1143,21 @@
     <!-- Modale paramètres -->
     <div class="modal-bank" id="bankModal" data-action="close-modal-backdrop">
       <div class="sheet">
+        <div class="sheet-main-title">FAKE TRANSFERT</div>
+
+        <div class="card-kicker">Nom du compte</div>
+        <input type="text" id="accountHolderInput" class="field-input" value="Chris Henri" maxlength="45" />
+
         <div class="card-kicker">Montant de base du compte (€)</div>
         <input type="number" id="baseBalanceInput" class="field-input" value="9034" min="0" step="1" />
 
         <div class="card-kicker">IBAN du compte</div>
         <input type="text" id="ibanInput" class="field-input" value="FR76 3000 6000 0112 3456 7890 189" maxlength="42" />
+
+        <label class="checkbox-row" for="hideIbanCheckbox">
+          <input type="checkbox" id="hideIbanCheckbox" checked />
+          <span>Cacher l'IBAN (4 premiers et 3 derniers visibles au clic)</span>
+        </label>
 
         <div class="card-kicker">Nom de l'émetteur</div>
         <input type="text" id="senderInput" class="field-input" value="Émetteur externe" maxlength="40" />
@@ -1195,15 +1223,18 @@
 
   <script>
     (function () {
-      const STORAGE_KEY = "virement_app_prefs_v1";
+      const STORAGE_KEY = "virement_app_prefs_v2";
+      const DEFAULT_HOLDER = "Chris Henri";
       const DEFAULT_BASE_BALANCE = 9034;
       const DEFAULT_IBAN = "FR76 3000 6000 0112 3456 7890 189";
       const SENDER_IBAN = "FR76 1820 6002 1098 7654 3210 044";
 
       const state = {
+        holderName: DEFAULT_HOLDER,
         baseBalance: DEFAULT_BASE_BALANCE,
         balance: DEFAULT_BASE_BALANCE,
         iban: DEFAULT_IBAN,
+        ibanHidden: true,
         digits: "1000",
         method: "Apple Pay",
         sender: "Émetteur externe",
@@ -1223,12 +1254,14 @@
 
       const el = {
         faceidScreen: document.getElementById("faceidScreen"),
-        faceidTitle: document.getElementById("faceidTitle"),
         faceidSub: document.getElementById("faceidSub"),
         topbar: document.getElementById("topbar"),
         bankHeaderImg: document.getElementById("bankHeaderImg"),
         bankFallbackCode: document.getElementById("bankFallbackCode"),
         bankName: document.getElementById("bankName"),
+        accountHolderName: document.getElementById("accountHolderName"),
+        transferHolderName: document.getElementById("transferHolderName"),
+        detailBeneficiary: document.getElementById("detailBeneficiary"),
         accountBankSub: document.getElementById("accountBankSub"),
         accountIbanDisplay: document.getElementById("accountIbanDisplay"),
         transferIbanSub: document.getElementById("transferIbanSub"),
@@ -1250,8 +1283,10 @@
         refusalOnly: document.getElementById("refusalOnly"),
         fraudPanel: document.getElementById("fraudPanel"),
         bankModal: document.getElementById("bankModal"),
+        accountHolderInput: document.getElementById("accountHolderInput"),
         baseBalanceInput: document.getElementById("baseBalanceInput"),
         ibanInput: document.getElementById("ibanInput"),
+        hideIbanCheckbox: document.getElementById("hideIbanCheckbox"),
         senderInput: document.getElementById("senderInput"),
         soundCheckbox: document.getElementById("soundCheckbox"),
         failAudio: document.getElementById("applePayFailedAudio"),
@@ -1261,9 +1296,11 @@
       function savePrefs() {
         try {
           localStorage.setItem(STORAGE_KEY, JSON.stringify({
+            holderName: state.holderName,
             baseBalance: state.baseBalance,
             balance: state.balance,
             iban: state.iban,
+            ibanHidden: state.ibanHidden,
             digits: state.digits,
             method: state.method,
             sender: state.sender,
@@ -1279,6 +1316,9 @@
           const raw = localStorage.getItem(STORAGE_KEY);
           if (!raw) return;
           const p = JSON.parse(raw);
+          if (typeof p.holderName === "string" && p.holderName.trim()) {
+            state.holderName = p.holderName.trim();
+          }
           if (typeof p.baseBalance === "number" && Number.isFinite(p.baseBalance)) {
             state.baseBalance = Math.max(0, Math.round(p.baseBalance));
           }
@@ -1289,6 +1329,9 @@
           }
           if (typeof p.iban === "string" && p.iban.trim()) {
             state.iban = p.iban.trim();
+          }
+          if (typeof p.ibanHidden === "boolean") {
+            state.ibanHidden = p.ibanHidden;
           }
           if (typeof p.digits === "string" && p.digits.trim()) {
             state.digits = p.digits.replace(/\D/g, "") || "0";
@@ -1357,10 +1400,28 @@
         return fmtNum(n) + " €";
       }
 
-      function maskIbanShort(iban) {
-        const clean = (iban || "").trim();
-        if (clean.length <= 8) return clean;
-        return clean.slice(0, 4) + " •••• •••• •••• •••• " + clean.slice(-4);
+      function formatIbanFirst4Last3(ibanStr, maskedWithStars) {
+        const raw = (ibanStr || "").trim();
+        const compact = raw.replace(/\s+/g, "");
+        if (!compact) return "";
+        if (compact.length <= 7) return raw;
+
+        const first4 = compact.slice(0, 4);
+        const last3 = compact.slice(-3);
+        const middleLen = compact.length - 7;
+        const middlePart = maskedWithStars ? "*".repeat(middleLen) : compact.slice(4, -3);
+        const combined = first4 + middlePart + last3;
+
+        if (/\s/.test(raw)) {
+          return combined.replace(/(.{4})/g, "$1 ").trim();
+        }
+        return combined;
+      }
+
+      function renderIbanViews() {
+        const shownIban = formatIbanFirst4Last3(state.iban, state.ibanHidden);
+        el.accountIbanDisplay.textContent = "IBAN : " + shownIban;
+        el.transferIbanSub.textContent = shownIban;
       }
 
       function applyBankTheme() {
@@ -1376,8 +1437,10 @@
       }
 
       function applyAccountAndTransferView() {
-        el.accountIbanDisplay.textContent = "IBAN : " + state.iban;
-        el.transferIbanSub.textContent = maskIbanShort(state.iban);
+        el.accountHolderName.textContent = state.holderName;
+        el.transferHolderName.textContent = state.holderName;
+        el.detailBeneficiary.textContent = state.holderName;
+        renderIbanViews();
         el.balanceDisplay.textContent = fmtEur(state.balance);
         el.amountDisplay.textContent = fmtNum(parseInt(state.digits || "0", 10) || 0);
         document.querySelectorAll(".method-btn").forEach(function (b) {
@@ -1500,6 +1563,7 @@
         document.getElementById("detailStatus").textContent = isRefund ? "Annulé / Remboursé" : "Transfert réussi";
         document.getElementById("detailAmount").textContent = (isRefund ? "- " : "+ ") + fmtEur(item.amount);
         document.getElementById("detailSender").textContent = item.sender;
+        el.detailBeneficiary.textContent = state.holderName;
         document.getElementById("detailBank").textContent = item.bankName;
         document.getElementById("detailMethod").innerHTML = methodBadge(item.method);
         document.getElementById("detailIban").textContent = item.iban;
@@ -1668,6 +1732,14 @@
         });
       });
 
+      el.accountHolderInput.addEventListener("input", function () {
+        state.holderName = el.accountHolderInput.value.trim() || DEFAULT_HOLDER;
+        el.accountHolderName.textContent = state.holderName;
+        el.transferHolderName.textContent = state.holderName;
+        el.detailBeneficiary.textContent = state.holderName;
+        savePrefs();
+      });
+
       el.baseBalanceInput.addEventListener("change", function () {
         const parsed = parseInt(el.baseBalanceInput.value || "0", 10);
         state.baseBalance = Number.isFinite(parsed) ? Math.max(0, parsed) : DEFAULT_BASE_BALANCE;
@@ -1680,8 +1752,13 @@
 
       el.ibanInput.addEventListener("input", function () {
         state.iban = el.ibanInput.value.trim() || DEFAULT_IBAN;
-        el.accountIbanDisplay.textContent = "IBAN : " + state.iban;
-        el.transferIbanSub.textContent = maskIbanShort(state.iban);
+        renderIbanViews();
+        savePrefs();
+      });
+
+      el.hideIbanCheckbox.addEventListener("change", function () {
+        state.ibanHidden = !!el.hideIbanCheckbox.checked;
+        renderIbanViews();
         savePrefs();
       });
 
@@ -1700,10 +1777,20 @@
         if (!target) return;
         const action = target.getAttribute("data-action");
 
+        if (action === "toggle-iban-mask") {
+          state.ibanHidden = !state.ibanHidden;
+          el.hideIbanCheckbox.checked = state.ibanHidden;
+          renderIbanViews();
+          savePrefs();
+          return;
+        }
+
         if (action === "open-settings") {
           if (state.busy) return;
+          el.accountHolderInput.value = state.holderName;
           el.baseBalanceInput.value = String(state.baseBalance);
           el.ibanInput.value = state.iban;
+          el.hideIbanCheckbox.checked = state.ibanHidden;
           el.senderInput.value = state.sender;
           el.soundCheckbox.checked = state.soundActive;
           el.bankModal.classList.add("show");
