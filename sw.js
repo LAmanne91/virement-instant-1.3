@@ -1,4 +1,4 @@
-const CACHE_NAME = "fake-transfert-v4";
+const CACHE_NAME = "fake-transfert-v6";
 const CORE_ASSETS = [
   "./",
   "./index.html",
